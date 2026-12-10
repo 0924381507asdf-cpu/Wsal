@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>WESAL Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--tx:#1c1e21;--sub:#65676b;--pri:#0a7cff;--hov:#e4e6eb;--bd:#dadde1}
+@media(prefers-color-scheme:dark){:root{--bg:#18191a;--card:#242526;--tx:#e4e6eb;--sub:#b0b3b8;--hov:#3a3b3c;--bd:#393a3b;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:hidden}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;min-height:100dvh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}[hidden]{display:none!important}
+.card{background:var(--card);border-radius:10px;box-shadow:0 1px 2px #0002;padding:14px;margin-bottom:12px}
+.in{width:100%;padding:12px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:16px;margin-bottom:10px}
+.btn{background:var(--pri);color:#fff;border-radius:8px;padding:10px 16px;font-weight:700}.btn.sec{background:var(--hov);color:var(--tx)}.btn.red{background:#f02849;color:#fff}.btn.sm{padding:6px 12px;font-size:14px}
+.err{color:#f02849;min-height:20px;margin:6px 0}
+.center{min-height:100dvh;display:grid;place-items:center;padding:16px}.box{width:min(94vw,400px)}
+.lg{background:var(--pri);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:800;font-family:Arial;width:64px;height:64px;font-size:42px;padding-bottom:5px;margin:0 auto 8px}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;align-items:center;gap:10px;z-index:5;flex-wrap:wrap}
+header b{color:var(--pri);font-size:20px}header .sp{flex:1}
+.tabs{display:flex;gap:6px;padding:10px 14px;overflow-x:auto}.tabs button{padding:8px 14px;border-radius:20px;background:var(--card);white-space:nowrap;font-weight:600}.tabs button.on{background:var(--pri);color:#fff}
+main{max-width:900px;margin:0 auto;padding:0 12px 30px}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.sc{background:var(--card);border-radius:10px;padding:16px;text-align:center;color:var(--sub)}.sc b{display:block;font-size:28px;color:var(--pri)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}.row .g{flex:1;min-width:160px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;background-size:cover;background-position:center}
+small{color:var(--sub)}.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:var(--hov)}.tag.p{background:#fff3cd;color:#7a5d00}.tag.a{background:#d4edda;color:#155724}.tag.r{background:#f8d7da;color:#721c24}
+.vb{vertical-align:-3px;margin-inline-start:4px}
+.idimg{max-width:100%;max-height:200px;border-radius:8px;margin-top:6px;cursor:zoom-in}
+.pt{white-space:pre-wrap;word-break:break-word;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="login" class="center" hidden><div class="card box">
+ <div class="lg">w</div><h2 style="text-align:center;margin:0 0 14px">لوحة إدارة وصال</h2>
+ <input class="in" id="le" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+ <input class="in" id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+ <div class="err" id="lerr"></div>
+ <button class="btn" style="width:100%" onclick="doLogin()">تسجيل الدخول</button>
+ <button class="btn sec" style="width:100%;margin-top:8px" onclick="doCreate()">إنشاء حساب المشرف (أول مرة فقط)</button>
+</div></div>
+
+<div id="gate" class="center" hidden><div class="card box" style="text-align:center">
+ <p id="gmsg"></p><div class="err" id="gerr"></div><div id="gbtns" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"></div>
+</div></div>
+
+<div id="panel" hidden>
+ <header><b>WESAL Admin</b><span class="sp"></span><small id="who"></small><button class="btn sec sm" onclick="loadAll()">تحديث</button><button class="btn sec sm" onclick="auth.signOut()">خروج</button></header>
+ <div class="tabs" id="tabs"></div>
+ <main id="view"></main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const ADMIN='0924381mrxs@gmail.com';
+firebase.initializeApp({apiKey:"AIzaSyAAJsCtquorLaemJyNV19tm_BCzzCeYCmY",authDomain:"wesal-77633.firebaseapp.com",projectId:"wesal-77633",storageBucket:"wesal-77633.firebasestorage.app",messagingSenderId:"843345310280",appId:"1:843345310280:web:dd568f1474b6416b599e7d"});
+const auth=firebase.auth(),db=firebase.firestore();
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SEAL=(()=>{let d='';for(let i=0;i<=120;i++){const a=i/120*2*Math.PI,r=9.6+1.2*Math.cos(12*a);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}return d+'Z'})();
+const badge=(s=16)=>`<svg class="vb" viewBox="0 0 24 24" width="${s}" height="${s}"><path d="${SEAL}" fill="#0a7cff"/><path d="M7.5 12.4l3 3 6-6.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ago=ts=>ts?new Date(ts).toLocaleString('ar'):'';
+let U=[],V=[],PO=[],RP=[],tab='over',uq='';
+const colOf=u=>{let h=0;for(const c of String(u))h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 55% 45%)`};
+const av=u=>`<span class="av" style="background:${u.photo?`url('${u.photo}')`:colOf(u.id)}">${u.photo?'':esc([...(u.name||'?')][0])}</span>`;
+function show(id){['login','gate','panel'].forEach(x=>$('#'+x).hidden=x!==id)}
+function gate(msg,btns){show('gate');$('#gmsg').textContent=msg;$('#gerr').textContent='';$('#gbtns').innerHTML=btns.map(([l,f])=>`<button class="btn" onclick="${f}">${l}</button>`).join('')}
+const em=e=>({'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة','auth/wrong-password':'كلمة المرور غير صحيحة','auth/user-not-found':'لا يوجد حساب بهذا البريد','auth/email-already-in-use':'الحساب موجود، سجّل الدخول','auth/weak-password':'كلمة المرور 6 أحرف على الأقل','auth/too-many-requests':'محاولات كثيرة، حاول لاحقًا'}[e.code]||('خطأ: '+(e.code||e.message)));
+async function doLogin(){const e=$('#le').value.trim(),p=$('#lp').value;$('#lerr').textContent='';try{await auth.signInWithEmailAndPassword(e,p)}catch(x){$('#lerr').textContent=em(x)}}
+async function doCreate(){const e=$('#le').value.trim(),p=$('#lp').value;$('#lerr').textContent='';if(e.toLowerCase()!==ADMIN){$('#lerr').textContent='هذا البريد غير مصرح له';return}try{await auth.createUserWithEmailAndPassword(e,p)}catch(x){$('#lerr').textContent=em(x)}}
+async function sendVer(){try{await auth.currentUser.sendEmailVerification();$('#gerr').style.color='#188038';$('#gerr').textContent='تم إرسال رسالة التفعيل، افتحها من بريدك (وتفقد الرسائل غير المرغوبة)'}catch(x){$('#gerr').style.color='#f02849';$('#gerr').textContent=em(x)}}
+async function recheck(){const u=auth.currentUser;await u.reload();await u.getIdToken(true);check(auth.currentUser)}
+function check(u){
+ if(!u){show('login');return}
+ if((u.email||'').toLowerCase()!==ADMIN){gate('هذا الحساب غير مصرح له بدخول لوحة الإدارة.',[['تسجيل الخروج','auth.signOut()']]);return}
+ if(!u.emailVerified){gate('يجب تأكيد بريدك الإلكتروني أولًا لتفعيل صلاحيات المشرف.',[['إرسال رسالة التفعيل','sendVer()'],['لقد فعّلته، تحقق الآن','recheck()'],['خروج','auth.signOut()']]);return}
+ $('#who').textContent=u.email;show('panel');loadAll()}
+auth.onAuthStateChanged(check);
+async function loadAll(){try{
+ const [u,v,p,r]=await Promise.all([db.collection('users').limit(500).get(),db.collection('verifications').get(),db.collection('posts').orderBy('ts','desc').limit(100).get(),db.collection('reports').orderBy('ts','desc').limit(100).get()]);
+ U=u.docs.map(d=>({id:d.id,...d.data()}));V=v.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.ts-a.ts);PO=p.docs.map(d=>({id:d.id,...d.data()}));RP=r.docs.map(d=>({id:d.id,...d.data()}));render()}catch(x){alert('تعذر تحميل البيانات: '+(x.code||x.message)+'\nتأكد أنك حدّثت قواعد Firestore.')}}
+const nameOf=id=>{const u=U.find(x=>x.id===id);return u?u.name:'?'};
+function render(){const pend=V.filter(x=>x.status==='pending').length;
+ $('#tabs').innerHTML=[['over','نظرة عامة'],['ver','طلبات التوثيق'+(pend?` (${pend})`:'')],['usr','المستخدمون'],['pst','المنشورات'],['rpt','البلاغات'+(RP.length?` (${RP.length})`:'')]].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
+ const e=$('#view');
+ if(tab==='over')e.innerHTML=`<div class="sg">${[['المستخدمون',U.length],['الموثّقون',U.filter(x=>x.verified).length],['طلبات توثيق معلقة',pend],['الموقوفون',U.filter(x=>x.banned).length],['آخر المنشورات',PO.length],['البلاغات',RP.length]].map(([l,n])=>`<div class="sc"><b>${n}</b>${l}</div>`).join('')}</div>`;
+ if(tab==='ver')e.innerHTML=V.map(x=>`<div class="card"><div class="row" style="border:0"><div class="g"><b>${esc(x.name)}</b>${(U.find(u=>u.id===x.id)||{}).verified?badge():''} <span class="tag ${x.status==='pending'?'p':x.status==='approved'?'a':'r'}">${{pending:'معلّق',approved:'مقبول',rejected:'مرفوض'}[x.status]||x.status}</span><br><small>${esc(x.legal||'')} · ${esc(x.cat||'')} · ${ago(x.ts)}</small></div></div>
+ <div class="pt">${esc(x.reason)}</div>${x.link?`<div><a href="${/^https?:\/\//.test(x.link)?esc(x.link):'#'}" target="_blank" rel="noopener noreferrer">${esc(x.link)}</a></div>`:''}${x.idImg?`<img class="idimg" src="${x.idImg}" onclick="window.open(this.src)">`:''}
+ ${x.note?`<div><small>ملاحظة: ${esc(x.note)}</small></div>`:''}
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${x.status!=='approved'?`<button class="btn sm" onclick="approve('${x.id}')">قبول وتوثيق</button>`:''}${x.status==='pending'?`<button class="btn red sm" onclick="reject('${x.id}')">رفض</button>`:''}</div></div>`).join('')||'<div class="card">لا توجد طلبات</div>';
+ if(tab==='usr'){const f=U.filter(u=>(u.name+' '+u.email).toLowerCase().includes(uq.toLowerCase()));e.innerHTML=`<input class="in" placeholder="بحث بالاسم أو البريد" value="${esc(uq)}" oninput="uq=this.value;renderUsers()"><div class="card" id="ul"></div>`;renderUsers()}
+ if(tab==='pst')e.innerHTML=`<div class="card">${PO.map(p=>`<div class="row"><div class="g"><b>${esc(nameOf(p.uid)||p.name)}</b> <small>${ago(p.ts)}</small><div class="pt">${esc(p.t||'')}${p.img?' [صورة]':''}${p.vid?' [فيديو]':''}</div></div><button class="btn red sm" onclick="delPost('${p.id}')">حذف</button></div>`).join('')||'لا توجد منشورات'}</div>`;
+ if(tab==='rpt')e.innerHTML=`<div class="card">${RP.map(r=>{const k=r.kind||'bug';return `<div class="row"><div class="g"><span class="tag ${k==='bug'?'':'r'}">${{post:'بلاغ عن منشور',profile:'بلاغ عن ملف شخصي',bug:'مشكلة'}[k]||k}</span> <b>${esc(r.name)}</b> <small>${ago(r.ts)}</small>${r.reason?`<div><b>السبب:</b> ${esc(RRN[r.reason]||r.reason)}</div>`:''}${r.tName?`<div><small>المُبلَّغ عنه: ${esc(r.tName)}</small></div>`:''}${r.tText?`<div class="pt" style="background:var(--hov);padding:8px;border-radius:8px">${esc(r.tText)}</div>`:''}${r.t?`<div class="pt">${esc(r.t)}</div>`:''}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${k==='post'?`<button class="btn red sm" onclick="rpDelPost('${r.id}','${esc(r.target)}')">حذف المنشور</button>`:''}${k==='profile'?`<button class="btn red sm" onclick="rpBan('${r.id}','${esc(r.target)}')">إيقاف الحساب</button>`:''}<button class="btn sec sm" onclick="delRp('${r.id}')">تجاهل</button></div></div>`}).join('')||'لا توجد بلاغات'}</div>`}
+function renderUsers(){const f=U.filter(u=>(u.name+' '+u.email).toLowerCase().includes(uq.toLowerCase()));$('#ul').innerHTML=f.map(u=>`<div class="row">${av(u)}<div class="g"><b>${esc(u.name)}</b>${u.verified?badge():''}${u.banned?' <span class="tag r">موقوف</span>':''}<br><small>${esc(u.email||'')}</small></div><button class="btn sec sm" onclick="setU('${u.id}',{verified:${!u.verified}})">${u.verified?'إلغاء التوثيق':'توثيق'}</button><button class="btn ${u.banned?'sec':'red'} sm" onclick="setU('${u.id}',{banned:${!u.banned}})">${u.banned?'رفع الإيقاف':'إيقاف'}</button></div>`).join('')||'لا يوجد'}
+const act=async f=>{try{await f();await loadAll()}catch(x){alert('فشلت العملية: '+(x.code||x.message))}};
+const setU=(id,d)=>act(()=>db.collection('users').doc(id).update(d));
+const approve=id=>act(async()=>{const b=db.batch();b.update(db.collection('users').doc(id),{verified:true});b.update(db.collection('verifications').doc(id),{status:'approved'});await b.commit()});
+const reject=id=>{const n=prompt('سبب الرفض (اختياري):');if(n===null)return;act(()=>db.collection('verifications').doc(id).update({status:'rejected',note:n}))};
+const delPost=id=>{if(confirm('حذف هذا المنشور؟'))act(()=>db.collection('posts').doc(id).delete())};
+const delRp=id=>act(()=>db.collection('reports').doc(id).delete());
+const RRN={spam:'محتوى مزعج أو إعلانات',harass:'تنمّر أو مضايقة',hate:'خطاب كراهية',violence:'عنف أو تهديد',nudity:'محتوى جنسي أو غير لائق',scam:'احتيال أو نصب','false':'معلومات مضللة',other:'سبب آخر',fake:'حساب وهمي',imperson:'انتحال شخصية',inapp:'صورة أو محتوى غير لائق'};
+const rpDelPost=(id,pid)=>{if(confirm('حذف المنشور المبلغ عنه؟'))act(async()=>{await db.collection('posts').doc(pid).delete().catch(()=>{});await db.collection('reports').doc(id).delete()})};
+const rpBan=(id,uid)=>{if(confirm('إيقاف هذا الحساب؟'))act(async()=>{await db.collection('users').doc(uid).update({banned:true});await db.collection('reports').doc(id).delete()})};
+</script>
+</body>
+</html>
